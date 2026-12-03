@@ -393,8 +393,8 @@
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
   });
 
-  // Live Gujarat statistics: use the actual Agmarknet arrival_date, never the browser's current date.
-  (async function loadCropAndMarketCardStats() {
+  // Refresh live Gujarat crop and market statistics every time index.html opens.
+  async function loadCropAndMarketCardStats() {
     const el = id => document.getElementById(id);
     const cropRowsEl = el('cropStatsRows'), cropCropsEl = el('cropStatsCrops');
     const marketRowsEl = el('marketStatsRows'), marketMarketsEl = el('marketStatsMarkets');
@@ -404,26 +404,28 @@
     const API_KEY = '579b464db66ec23bdd0000017185aa4a01fb494e47104dff02edf1ba';
     const API_URL = 'https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070';
 
-    // Agmarknet dates are commonly DD/MM/YYYY. Do not pass them to Date(),
-    // because JavaScript may interpret them as MM/DD/YYYY.
     function dateToISO(value) {
       const v = String(value ?? '').trim();
-      let m = v.match(/^(\d{1,2})[\\/-](\d{1,2})[\\/-](\d{4})$/);
-      if (m) {
-        const dd = Number(m[1]), mm = Number(m[2]), yyyy = Number(m[3]);
-        const d = new Date(Date.UTC(yyyy, mm - 1, dd));
-        if (d.getUTCFullYear() === yyyy && d.getUTCMonth() === mm - 1 && d.getUTCDate() === dd)
-          return yyyy + '-' + String(mm).padStart(2,'0') + '-' + String(dd).padStart(2,'0');
-        return '';
-      }
-      m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      return m ? v : '';
+      if (!v) return '';
+      const p = v.split(/[\\/.-]/).map(x => x.trim());
+      if (p.length !== 3 || p.some(x => !/^\\d+$/.test(x))) return '';
+      let y, m, d;
+      if (p[0].length === 4) [y,m,d] = p.map(Number);
+      else [d,m,y] = p.map(Number);
+      const check = new Date(Date.UTC(y,m-1,d));
+      if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m-1 || check.getUTCDate() !== d) return '';
+      return String(y).padStart(4,'0') + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0');
     }
     function displayDate(iso) {
       if (!iso) return 'તારીખ ઉપલબ્ધ નથી';
       const [y,m,d] = iso.split('-');
-      return '' + d + '/' + m + '/' + y;
+      return d + '/' + m + '/' + y;
     }
+
+    // Show a refreshing state while the fresh request is in progress.
+    cropRowsEl.textContent = cropCropsEl.textContent = '--';
+    marketRowsEl.textContent = marketMarketsEl.textContent = '--';
+    cropDateEl.textContent = marketDateEl.textContent = 'અપડેટ થઈ રહ્યું છે…';
 
     try {
       const url = API_URL + '?api-key=' + encodeURIComponent(API_KEY) +
@@ -439,14 +441,18 @@
       });
 
       const crops = new Set(), markets = new Set();
-      let latestISO = '';
       records.forEach(r => {
         const crop = String(r.commodity ?? r.Commodity ?? '').trim();
         const market = String(r.market ?? r.Market ?? '').trim();
         if (crop) crops.add(crop.toLocaleLowerCase());
         if (market) markets.add(market.toLocaleLowerCase());
-        const rawDate = r.arrival_date ?? r.Arrival_Date ?? r.date ?? r.Date ?? '';
-        const iso = dateToISO(rawDate);
+      });
+
+      // Detect the date field by name, without assuming a specific API key casing.
+      let latestISO = '';
+      sourceRows.forEach(r => {
+        const dateKey = Object.keys(r || {}).find(k => /arrival.?date|trade.?date|^date$/i.test(k));
+        const iso = dateToISO(dateKey ? r[dateKey] : '');
         if (iso && (!latestISO || iso > latestISO)) latestISO = iso;
       });
 
@@ -454,16 +460,20 @@
       cropCropsEl.textContent = crops.size.toLocaleString('en-IN');
       marketRowsEl.textContent = records.length.toLocaleString('en-IN');
       marketMarketsEl.textContent = markets.size.toLocaleString('en-IN');
-      const dateText = displayDate(latestISO);
-      cropDateEl.textContent = dateText;
-      marketDateEl.textContent = dateText;
+      cropDateEl.textContent = marketDateEl.textContent = displayDate(latestISO);
     } catch (error) {
-      console.warn('Live crop/market statistics unavailable:', error);
+      console.warn('Live crop/market statistics refresh failed:', error);
       cropRowsEl.textContent = cropCropsEl.textContent = '--';
       marketRowsEl.textContent = marketMarketsEl.textContent = '--';
       cropDateEl.textContent = marketDateEl.textContent = 'ડેટા અપડેટ થઈ શક્યો નથી';
     }
-  })();
+  }
+
+  // Runs on normal open and also when the browser restores this page from its back/forward cache.
+  loadCropAndMarketCardStats();
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) loadCropAndMarketCardStats();
+  });
 
   // 📦 Icon bounce on tap
   document.querySelectorAll('.card').forEach(card => {
