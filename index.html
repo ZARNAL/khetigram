@@ -255,9 +255,19 @@
     <div class="crop-stats" id="cropStatsCard">
       <div class="crop-stats-title">લાઈવ પાક ડેટા</div>
       <div class="crop-stats-grid">
-        <span><b id="cropStatsRows">--</b><small>રો</small></span>
-        <span><b id="cropStatsCrops">--</b><small>પાક</small></span>
-        <span><b id="cropStatsMarkets">--</b><small>માર્કેટ</small></span>
+        <span><b id="cropStatsCrops">--</b><small>કુલ પાક</small></span>
+        <span><b id="cropStatsRows">--</b><small>પાક રો</small></span>
+      </div>
+    </div>
+  </a>
+  <a class="card" href="https://zarnal.github.io/khetigram/marketyard.html">
+    <div class="icon">🧺</div>
+    <div class="label">માર્કેટ</div>
+    <div class="crop-stats" id="marketStatsCard">
+      <div class="crop-stats-title">લાઈવ માર્કેટ ડેટા</div>
+      <div class="crop-stats-grid">
+        <span><b id="marketStatsMarkets">--</b><small>માર્કેટ</small></span>
+        <span><b id="marketStatsRows">--</b><small>માર્કેટ રો</small></span>
       </div>
     </div>
   </a>
@@ -295,13 +305,14 @@
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
   });
 
-  // 🌾 Live crop statistics from the same API used by marketyard.html
-  // Isolated to the crop card; existing page behavior is unchanged.
-  (async function loadCropCardStats() {
-    const rowsEl = document.getElementById('cropStatsRows');
-    const cropsEl = document.getElementById('cropStatsCrops');
-    const marketsEl = document.getElementById('cropStatsMarkets');
-    if (!rowsEl || !cropsEl || !marketsEl) return;
+  // 🌾 Live crop + market statistics from the same API used by marketyard.html
+  // Only the crop card gets crop statistics; only the market card gets market statistics.
+  (async function loadCropAndMarketCardStats() {
+    const cropRowsEl = document.getElementById('cropStatsRows');
+    const cropCropsEl = document.getElementById('cropStatsCrops');
+    const marketRowsEl = document.getElementById('marketStatsRows');
+    const marketMarketsEl = document.getElementById('marketStatsMarkets');
+    if (!cropRowsEl || !cropCropsEl || !marketRowsEl || !marketMarketsEl) return;
 
     const API_KEY = '579b464db66ec23bdd0000017185aa4a01fb494e47104dff02edf1ba';
     const DAILY_URL = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${API_KEY}&format=json&limit=10000&offset=0&filters[state]=Gujarat`;
@@ -331,17 +342,22 @@
           if (market) markets.add(market.toLowerCase());
         });
 
-        rowsEl.textContent = records.length.toLocaleString('en-IN');
-        cropsEl.textContent = crops.size.toLocaleString('en-IN');
-        marketsEl.textContent = markets.size.toLocaleString('en-IN');
+        // Crop card: crop data only.
+        cropRowsEl.textContent = records.length.toLocaleString('en-IN');
+        cropCropsEl.textContent = crops.size.toLocaleString('en-IN');
+
+        // Market card: market data only.
+        marketRowsEl.textContent = records.length.toLocaleString('en-IN');
+        marketMarketsEl.textContent = markets.size.toLocaleString('en-IN');
       } finally {
         clearTimeout(timeoutId);
       }
     } catch (error) {
-      console.warn('Crop card statistics request failed:', error);
-      rowsEl.textContent = '--';
-      cropsEl.textContent = '--';
-      marketsEl.textContent = '--';
+      console.warn('Crop/market card statistics request failed:', error);
+      cropRowsEl.textContent = '--';
+      cropCropsEl.textContent = '--';
+      marketRowsEl.textContent = '--';
+      marketMarketsEl.textContent = '--';
     }
   })();
 
