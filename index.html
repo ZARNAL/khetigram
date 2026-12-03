@@ -146,46 +146,115 @@
       letter-spacing: 0.3px;
     }
 
-    /* 🌱 Live crop statistics — only for the crop card */
+    /*  Apple-style live statistics */
     .crop-stats {
-      margin-top: 12px;
-      padding: 9px 8px 8px;
-      border-radius: 14px;
-      background: rgba(52, 199, 89, 0.08);
-      border: 1px solid rgba(52, 199, 89, 0.18);
+      position: relative;
+      margin-top: 15px;
+      padding: 12px 10px 10px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.58);
+      border: 1px solid rgba(255,255,255,0.82);
+      box-shadow:
+        0 8px 24px rgba(0,0,0,0.055),
+        inset 0 1px 0 rgba(255,255,255,0.9);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      overflow: hidden;
+    }
+
+    .crop-stats::before {
+      content: "";
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      top: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.95), transparent);
     }
 
     .crop-stats-title {
-      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 9px;
+      line-height: 1;
       font-weight: 700;
-      color: #248A3D;
-      margin-bottom: 7px;
+      letter-spacing: .15px;
+      color: #6E6E73;
+      margin-bottom: 10px;
+    }
+
+    .crop-stats-title::before {
+      content: "●";
+      font-size: 6px;
+      color: #34C759;
+      text-shadow: 0 0 7px rgba(52,199,89,.55);
     }
 
     .crop-stats-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap: 0;
     }
 
     .crop-stats-grid span {
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: center;
       min-width: 0;
+      padding: 1px 8px;
+    }
+
+    .crop-stats-grid span + span {
+      border-left: 1px solid rgba(60,60,67,.12);
     }
 
     .crop-stats-grid b {
-      font-size: 13px;
-      line-height: 1.1;
+      font-size: 17px;
+      line-height: 1.05;
+      font-weight: 750;
+      letter-spacing: -0.3px;
       color: var(--text-color);
+      font-variant-numeric: tabular-nums;
     }
 
     .crop-stats-grid small {
-      margin-top: 2px;
+      margin-top: 4px;
       font-size: 8px;
-      font-weight: 600;
-      color: #6e6e73;
+      line-height: 1;
+      font-weight: 650;
+      letter-spacing: .15px;
+      color: #8E8E93;
+    }
+
+    .card:hover .crop-stats {
+      transform: translateY(-1px);
+      box-shadow:
+        0 12px 30px rgba(0,0,0,0.075),
+        inset 0 1px 0 rgba(255,255,255,0.95);
+    }
+
+    body.dark .crop-stats {
+      background: rgba(28,28,30,0.62);
+      border-color: rgba(255,255,255,0.10);
+      box-shadow:
+        0 10px 28px rgba(0,0,0,0.28),
+        inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    body.dark .crop-stats-grid span + span {
+      border-left-color: rgba(255,255,255,.12);
+    }
+
+    body.dark .crop-stats-title,
+    body.dark .crop-stats-grid small {
+      color: #98989D;
+    }
+
+    body.dark .crop-stats-title::before {
+      color: #30D158;
     }
 
     .loader {
@@ -256,7 +325,7 @@
       <div class="crop-stats-title">લાઈવ પાક ડેટા</div>
       <div class="crop-stats-grid">
         <span><b id="cropStatsCrops">--</b><small>કુલ પાક</small></span>
-        <span><b id="cropStatsRows">--</b><small>પાક રો</small></span>
+        <span><b id="cropStatsRows">--</b><small>કુલ રો</small></span>
       </div>
     </div>
   </a>
@@ -266,8 +335,8 @@
     <div class="crop-stats" id="marketStatsCard">
       <div class="crop-stats-title">લાઈવ માર્કેટ ડેટા</div>
       <div class="crop-stats-grid">
-        <span><b id="marketStatsMarkets">--</b><small>માર્કેટ</small></span>
-        <span><b id="marketStatsRows">--</b><small>માર્કેટ રો</small></span>
+        <span><b id="marketStatsMarkets">--</b><small>કુલ માર્કેટ</small></span>
+        <span><b id="marketStatsRows">--</b><small>કુલ રો</small></span>
       </div>
     </div>
   </a>
