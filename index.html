@@ -385,7 +385,7 @@
     const marketMarketsEl = document.getElementById('marketStatsMarkets');
     const cropDateEl = document.getElementById('cropStatsDate');
     const marketDateEl = document.getElementById('marketStatsDate');
-    if (!cropRowsEl || !cropCropsEl || !marketRowsEl || !marketMarketsEl) return;
+    if (!cropRowsEl || !cropCropsEl || !marketRowsEl || !marketMarketsEl || !cropDateEl || !marketDateEl) return;
 
     const formatStatDate = records => {
       const first = Array.isArray(records) && records.length ? records[0] : null;
@@ -402,7 +402,7 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
       try {
-        const res = await fetch(DAILY_URL, { signal: controller.signal });
+        const res = await fetch(DAILY_URL + '&_refresh=' + Date.now(), { signal: controller.signal, cache: 'no-store' });
         if (!res.ok) throw new Error(`API HTTP ${res.status}`);
         const json = await res.json();
 
@@ -423,13 +423,42 @@
           if (market) markets.add(market.toLowerCase());
         });
 
+        // Use the latest date actually present in the API response.
+        const getRecordDate = record => {
+          if (!record || typeof record !== 'object') return '';
+          const key = Object.keys(record).find(k =>
+            /^(arrival[_ ]?date|date|trade[_ ]?date|price[_ ]?date)$/i.test(k)
+          );
+          return key ? String(record[key] ?? '').trim() : '';
+        };
+
+        const validDates = records
+          .map(getRecordDate)
+          .filter(Boolean)
+          .map(value => {
+            const parsed = new Date(value);
+            return Number.isNaN(parsed.getTime()) ? null : { value, time: parsed.getTime() };
+          })
+          .filter(Boolean)
+          .sort((a, b) => b.time - a.time);
+
+        const latestApiDate = validDates.length
+          ? new Date(validDates[0].time).toLocaleDateString('en-IN', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric'
+            })
+          : '—';
+
         // Crop card: crop data only.
         cropRowsEl.textContent = records.length.toLocaleString('en-IN');
         cropCropsEl.textContent = crops.size.toLocaleString('en-IN');
+        cropDateEl.textContent = latestApiDate;
 
         // Market card: market data only.
         marketRowsEl.textContent = records.length.toLocaleString('en-IN');
         marketMarketsEl.textContent = markets.size.toLocaleString('en-IN');
+        marketDateEl.textContent = latestApiDate;
       } finally {
         clearTimeout(timeoutId);
       }
