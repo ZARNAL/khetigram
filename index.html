@@ -146,6 +146,48 @@
       letter-spacing: 0.3px;
     }
 
+    /* 🌱 Live crop statistics — only for the crop card */
+    .crop-stats {
+      margin-top: 12px;
+      padding: 9px 8px 8px;
+      border-radius: 14px;
+      background: rgba(52, 199, 89, 0.08);
+      border: 1px solid rgba(52, 199, 89, 0.18);
+    }
+
+    .crop-stats-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: #248A3D;
+      margin-bottom: 7px;
+    }
+
+    .crop-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .crop-stats-grid span {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .crop-stats-grid b {
+      font-size: 13px;
+      line-height: 1.1;
+      color: var(--text-color);
+    }
+
+    .crop-stats-grid small {
+      margin-top: 2px;
+      font-size: 8px;
+      font-weight: 600;
+      color: #6e6e73;
+    }
+
     .loader {
       position: fixed;
       top: 0;
@@ -207,7 +249,18 @@
 <div class="grid">
  
  
-  <a class="card" href="https://zarnal.github.io/khetigram/crop.html"><div class="icon">🌱</div><div class="label">જણસી </div></a>
+  <a class="card" href="https://zarnal.github.io/khetigram/crop.html">
+    <div class="icon">🌱</div>
+    <div class="label">જણસી</div>
+    <div class="crop-stats" id="cropStatsCard">
+      <div class="crop-stats-title">લાઈવ પાક ડેટા</div>
+      <div class="crop-stats-grid">
+        <span><b id="cropStatsRows">--</b><small>રો</small></span>
+        <span><b id="cropStatsCrops">--</b><small>પાક</small></span>
+        <span><b id="cropStatsMarkets">--</b><small>માર્કેટ</small></span>
+      </div>
+    </div>
+  </a>
   <a class="card" href="https://zarnal.github.io/khetigram/marketyard.html"><div class="icon">🧺</div><div class="label">માર્કેટ</div></a>
   <a class="card" href="https://akshlv773.github.io/nwstv/tv.html"><div class="icon">📺</div><div class="label">TV</div></a>
    <a class="card" href="https://zarnal.github.io/khetigram/tvloading5.html"><div class="icon">🗞️</div><div class="label">સમાચાર પત્ર</div></a>
@@ -241,6 +294,56 @@
     document.body.classList.toggle('dark', isDark);
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
   });
+
+  // 🌾 Live crop statistics from the same API used by marketyard.html
+  // Isolated to the crop card; existing page behavior is unchanged.
+  (async function loadCropCardStats() {
+    const rowsEl = document.getElementById('cropStatsRows');
+    const cropsEl = document.getElementById('cropStatsCrops');
+    const marketsEl = document.getElementById('cropStatsMarkets');
+    if (!rowsEl || !cropsEl || !marketsEl) return;
+
+    const API_KEY = '579b464db66ec23bdd0000017185aa4a01fb494e47104dff02edf1ba';
+    const DAILY_URL = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${API_KEY}&format=json&limit=10000&offset=0&filters[state]=Gujarat`;
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      try {
+        const res = await fetch(DAILY_URL, { signal: controller.signal });
+        if (!res.ok) throw new Error(`API HTTP ${res.status}`);
+        const json = await res.json();
+
+        const records = (Array.isArray(json.records) ? json.records : [])
+          .filter(r => {
+            const modal = Number(String(r.modal_price ?? '').replace(/,/g, ''));
+            const max = Number(String(r.max_price ?? '').replace(/,/g, ''));
+            return modal > 0 || max > 0;
+          });
+
+        const crops = new Set();
+        const markets = new Set();
+
+        records.forEach(r => {
+          const crop = String(r.commodity ?? r.Commodity ?? '').trim();
+          const market = String(r.market ?? r.Market ?? '').trim();
+          if (crop) crops.add(crop.toLowerCase());
+          if (market) markets.add(market.toLowerCase());
+        });
+
+        rowsEl.textContent = records.length.toLocaleString('en-IN');
+        cropsEl.textContent = crops.size.toLocaleString('en-IN');
+        marketsEl.textContent = markets.size.toLocaleString('en-IN');
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    } catch (error) {
+      console.warn('Crop card statistics request failed:', error);
+      rowsEl.textContent = '--';
+      cropsEl.textContent = '--';
+      marketsEl.textContent = '--';
+    }
+  })();
 
   // 📦 Icon bounce on tap
   document.querySelectorAll('.card').forEach(card => {
