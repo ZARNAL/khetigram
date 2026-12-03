@@ -417,7 +417,7 @@
       return String(y).padStart(4,'0') + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0');
     }
     function displayDate(iso) {
-      if (!iso) return 'તારીખ ઉપલબ્ધ નથી';
+      if (!iso) return '';
       const [y,m,d] = iso.split('-');
       return d + '/' + m + '/' + y;
     }
