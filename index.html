@@ -408,7 +408,7 @@
     // because JavaScript may interpret them as MM/DD/YYYY.
     function dateToISO(value) {
       const v = String(value ?? '').trim();
-      let m = v.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);
+      let m = v.match(/^(\d{1,2})[\\/-](\d{1,2})[\\/-](\d{4})$/);
       if (m) {
         const dd = Number(m[1]), mm = Number(m[2]), yyyy = Number(m[3]);
         const d = new Date(Date.UTC(yyyy, mm - 1, dd));
@@ -416,7 +416,7 @@
           return yyyy + '-' + String(mm).padStart(2,'0') + '-' + String(dd).padStart(2,'0');
         return '';
       }
-      m = v.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       return m ? v : '';
     }
     function displayDate(iso) {
