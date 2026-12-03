@@ -2266,7 +2266,6 @@ return;
                     els.statsRawDataTableWrap.innerHTML = html;
                 };
                 renderRawDataTable(rawRecords, rawColumns);
-                }
                 if (els.statsRawDataCount) els.statsRawDataCount.textContent = totalRows.toLocaleString('en-IN') + ' records';
 
                 if (els.statsRawDataSearch) {
@@ -2276,6 +2275,11 @@ return;
                             ? rawRecords.filter(record => Object.values(record || {}).some(value => String(value ?? '').toLowerCase().includes(query)))
                             : rawRecords;
                         renderRawDataTable(filtered, rawColumns);
+                        if (els.statsRawDataCount) {
+                            els.statsRawDataCount.textContent = query
+                                ? filtered.length.toLocaleString('en-IN') + ' / ' + totalRows.toLocaleString('en-IN') + ' records'
+                                : totalRows.toLocaleString('en-IN') + ' records';
+                        }
                     };
                 }
             }
