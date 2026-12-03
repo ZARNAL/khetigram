@@ -1077,6 +1077,10 @@
                         <span>RAW DATA • મૂળ ડેટા</span>
                         <span id="statsRawDataCount">0 records</span>
                     </div>
+                    <div style="padding:10px 12px; background:#FFF; border-bottom:1px solid #E5E5EA;">
+                        <input id="statsRawDataSearch" type="search" placeholder="🔎 Search raw data..." autocomplete="off"
+                            style="width:100%; box-sizing:border-box; border:1px solid #D8D8DD; border-radius:10px; padding:9px 11px; font-size:12px; outline:none; background:#F9F9FB; color:#1C1C1E;">
+                    </div>
                     <div id="statsRawDataTableWrap" style="overflow:auto; max-height:420px;"></div>
                 </div>
             </div>
@@ -1203,6 +1207,7 @@
             statsTabRaw: document.getElementById('statsTabRaw'),
             statsRawDataPanel: document.getElementById('statsRawDataPanel'),
             statsRawDataTableWrap: document.getElementById('statsRawDataTableWrap'),
+            statsRawDataSearch: document.getElementById('statsRawDataSearch'),
             statsRawDataCount: document.getElementById('statsRawDataCount'),
             statsSortSelect: document.getElementById('statsSortSelect'),
             statsBreakdownList: document.getElementById('statsBreakdownList')
@@ -2239,27 +2244,40 @@ return;
                         if (!seenColumns.has(key)) { seenColumns.add(key); rawColumns.push(key); }
                     });
                 });
-                if (els.statsRawDataTableWrap) {
-                    if (!rawRecords.length || !rawColumns.length) {
-                        els.statsRawDataTableWrap.innerHTML = '<div style="padding:24px;text-align:center;color:#8E8E93;font-size:12px;font-weight:600;">કોઈ Raw Data ઉપલબ્ધ નથી</div>';
-                    } else {
-                        const esc = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-                        let html = '<table class="raw-sheet-table"><thead><tr><th>#</th>';
-                        rawColumns.forEach(col => { html += '<th>' + esc(col) + '</th>'; });
-                        html += '</tr></thead><tbody>';
-                        rawRecords.forEach((record,index) => {
-                            html += '<tr><td>' + (index + 1) + '</td>';
-                            rawColumns.forEach(col => {
-                                const value = record && Object.prototype.hasOwnProperty.call(record,col) ? record[col] : '';
-                                html += (value === '' || value == null) ? '<td class="raw-empty">—</td>' : '<td>' + esc(value) + '</td>';
-                            });
-                            html += '</tr>';
-                        });
-                        html += '</tbody></table>';
-                        els.statsRawDataTableWrap.innerHTML = html;
+                const renderRawDataTable = (records, columns) => {
+                    if (!els.statsRawDataTableWrap) return;
+                    if (!records.length || !columns.length) {
+                        els.statsRawDataTableWrap.innerHTML = '<div style="padding:24px;text-align:center;color:#8E8E93;font-size:12px;font-weight:600;">કોઈ matching Raw Data ઉપલબ્ધ નથી</div>';
+                        return;
                     }
+                    const esc = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+                    let html = '<table class="raw-sheet-table"><thead><tr><th>#</th>';
+                    columns.forEach(col => { html += '<th>' + esc(col) + '</th>'; });
+                    html += '</tr></thead><tbody>';
+                    records.forEach((record,index) => {
+                        html += '<tr><td>' + (index + 1) + '</td>';
+                        columns.forEach(col => {
+                            const value = record && Object.prototype.hasOwnProperty.call(record,col) ? record[col] : '';
+                            html += (value === '' || value == null) ? '<td class="raw-empty">—</td>' : '<td>' + esc(value) + '</td>';
+                        });
+                        html += '</tr>';
+                    });
+                    html += '</tbody></table>';
+                    els.statsRawDataTableWrap.innerHTML = html;
+                };
+                renderRawDataTable(rawRecords, rawColumns);
                 }
                 if (els.statsRawDataCount) els.statsRawDataCount.textContent = totalRows.toLocaleString('en-IN') + ' records';
+
+                if (els.statsRawDataSearch) {
+                    els.statsRawDataSearch.oninput = () => {
+                        const query = els.statsRawDataSearch.value.trim().toLowerCase();
+                        const filtered = query
+                            ? rawRecords.filter(record => Object.values(record || {}).some(value => String(value ?? '').toLowerCase().includes(query)))
+                            : rawRecords;
+                        renderRawDataTable(filtered, rawColumns);
+                    };
+                }
             }
 
             const apmcMap = new Map();
