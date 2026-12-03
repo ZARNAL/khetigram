@@ -752,36 +752,14 @@
             gap: 8px;
         }
 
-        .raw-data-panel {
-            background: #0F1115;
-            color: #D7E0EA;
-            border-radius: 16px;
-            border: 1px solid rgba(0,0,0,0.12);
-            overflow: hidden;
-        }
-        .raw-data-toolbar {
-            padding: 8px 12px;
-            background: #171A21;
-            color: #8FA1B5;
-            font-size: 10px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-        .raw-data-pre {
-            margin: 0;
-            padding: 12px;
-            max-height: 360px;
-            overflow: auto;
-            white-space: pre;
-            font: 10px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            color: #D7E0EA;
-        }
-        @media (max-width: 480px) {
-            .stat-grid-4 { grid-template-columns: repeat(2, 1fr); }
-        }
+        .raw-data-panel { background:#FFF; color:#1C1C1E; border-radius:16px; border:1px solid rgba(0,0,0,0.08); overflow:hidden; }
+        .raw-data-toolbar { padding:8px 12px; background:#F9F9FB; color:#636366; font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid rgba(0,0,0,0.06); }
+        .raw-sheet-table { border-collapse:collapse; min-width:max-content; width:100%; font-size:10px; }
+        .raw-sheet-table th { position:sticky; top:0; z-index:2; background:#F2F2F7; color:#3A3A3C; font-weight:800; white-space:nowrap; padding:9px 10px; border:1px solid #D8D8DD; text-align:left; }
+        .raw-sheet-table td { padding:8px 10px; border:1px solid #E5E5EA; white-space:nowrap; color:#1C1C1E; background:#FFF; vertical-align:top; }
+        .raw-sheet-table tbody tr:nth-child(even) td { background:#FAFAFC; }
+        .raw-sheet-table td.raw-empty { color:#8E8E93; }
+        @media (max-width: 480px) { .stat-grid-4 { grid-template-columns:repeat(2,1fr); } }
 
         .stat-box {
             border-radius: 16px;
@@ -1096,10 +1074,10 @@
                 <!-- Raw API Data: shown exactly as received, without grouping or transformation -->
                 <div id="statsRawDataPanel" class="raw-data-panel hidden">
                     <div class="raw-data-toolbar">
-                        <span>RAW API DATA • મૂળ ડેટા</span>
+                        <span>RAW DATA • મૂળ ડેટા</span>
                         <span id="statsRawDataCount">0 records</span>
                     </div>
-                    <pre id="statsRawDataPre" class="raw-data-pre"></pre>
+                    <div id="statsRawDataTableWrap" style="overflow:auto; max-height:420px;"></div>
                 </div>
             </div>
         </div>
@@ -1224,7 +1202,7 @@
             statsTabCrop: document.getElementById('statsTabCrop'),
             statsTabRaw: document.getElementById('statsTabRaw'),
             statsRawDataPanel: document.getElementById('statsRawDataPanel'),
-            statsRawDataPre: document.getElementById('statsRawDataPre'),
+            statsRawDataTableWrap: document.getElementById('statsRawDataTableWrap'),
             statsRawDataCount: document.getElementById('statsRawDataCount'),
             statsSortSelect: document.getElementById('statsSortSelect'),
             statsBreakdownList: document.getElementById('statsBreakdownList')
@@ -2252,7 +2230,34 @@ return;
             if (els.statsRawDataPanel) els.statsRawDataPanel.classList.toggle('hidden', !isRawView);
             if (els.statsBreakdownList) els.statsBreakdownList.classList.toggle('hidden', isRawView);
             if (isRawView && els.statsRawDataPre) {
-                els.statsRawDataPre.textContent = JSON.stringify(state.rawRecords, null, 2);
+                const rawColumns = [];
+                const seenColumns = new Set();
+                rawRecords.forEach(record => {
+                    if (!record || typeof record !== 'object' || Array.isArray(record)) return;
+                    Object.keys(record).forEach(key => {
+                        if (!seenColumns.has(key)) { seenColumns.add(key); rawColumns.push(key); }
+                    });
+                });
+                if (els.statsRawDataTableWrap) {
+                    if (!rawRecords.length || !rawColumns.length) {
+                        els.statsRawDataTableWrap.innerHTML = '<div style="padding:24px;text-align:center;color:#8E8E93;font-size:12px;font-weight:600;">કોઈ Raw Data ઉપલબ્ધ નથી</div>';
+                    } else {
+                        const esc = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+                        let html = '<table class="raw-sheet-table"><thead><tr><th>#</th>';
+                        rawColumns.forEach(col => { html += '<th>' + esc(col) + '</th>'; });
+                        html += '</tr></thead><tbody>';
+                        rawRecords.forEach((record,index) => {
+                            html += '<tr><td>' + (index + 1) + '</td>';
+                            rawColumns.forEach(col => {
+                                const value = record && Object.prototype.hasOwnProperty.call(record,col) ? record[col] : '';
+                                html += (value === '' || value == null) ? '<td class="raw-empty">—</td>' : '<td>' + esc(value) + '</td>';
+                            });
+                            html += '</tr>';
+                        });
+                        html += '</tbody></table>';
+                        els.statsRawDataTableWrap.innerHTML = html;
+                    }
+                }
                 if (els.statsRawDataCount) els.statsRawDataCount.textContent = totalRows.toLocaleString('en-IN') + ' records';
             }
 
