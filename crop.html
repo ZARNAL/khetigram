@@ -2229,7 +2229,8 @@ return;
             const isRawView = state.statsViewTab === 'raw';
             if (els.statsRawDataPanel) els.statsRawDataPanel.classList.toggle('hidden', !isRawView);
             if (els.statsBreakdownList) els.statsBreakdownList.classList.toggle('hidden', isRawView);
-            if (isRawView && els.statsRawDataPre) {
+            if (isRawView && els.statsRawDataTableWrap) {
+                const rawRecords = Array.isArray(state.rawRecords) ? state.rawRecords : [];
                 const rawColumns = [];
                 const seenColumns = new Set();
                 rawRecords.forEach(record => {
