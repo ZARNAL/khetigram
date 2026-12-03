@@ -194,7 +194,7 @@
 
     .crop-stats-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0,1fr));
+      grid-template-columns: repeat(3, minmax(0,1fr));
       gap: 0;
     }
 
@@ -326,6 +326,7 @@
       <div class="crop-stats-grid">
         <span><b id="cropStatsCrops">--</b><small>કુલ પાક</small></span>
         <span><b id="cropStatsRows">--</b><small>કુલ રો</small></span>
+        <span><b id="cropStatsDate">--</b><small>તારીખ</small></span>
       </div>
     </div>
   </a>
@@ -337,6 +338,7 @@
       <div class="crop-stats-grid">
         <span><b id="marketStatsMarkets">--</b><small>કુલ માર્કેટ</small></span>
         <span><b id="marketStatsRows">--</b><small>કુલ રો</small></span>
+        <span><b id="marketStatsDate">--</b><small>તારીખ</small></span>
       </div>
     </div>
   </a>
@@ -381,7 +383,17 @@
     const cropCropsEl = document.getElementById('cropStatsCrops');
     const marketRowsEl = document.getElementById('marketStatsRows');
     const marketMarketsEl = document.getElementById('marketStatsMarkets');
+    const cropDateEl = document.getElementById('cropStatsDate');
+    const marketDateEl = document.getElementById('marketStatsDate');
     if (!cropRowsEl || !cropCropsEl || !marketRowsEl || !marketMarketsEl) return;
+
+    const formatStatDate = records => {
+      const first = Array.isArray(records) && records.length ? records[0] : null;
+      const value = first && (first.Date || first.date || first.DATE || first.arrival_date || first.Arrival_Date || first.arrivalDate);
+      if (!value) return '—';
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? String(value).slice(0, 10) : d.toLocaleDateString('en-IN', {day:'2-digit', month:'short'});
+    };
 
     const API_KEY = '579b464db66ec23bdd0000017185aa4a01fb494e47104dff02edf1ba';
     const DAILY_URL = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${API_KEY}&format=json&limit=10000&offset=0&filters[state]=Gujarat`;
