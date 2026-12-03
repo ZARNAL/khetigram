@@ -194,8 +194,25 @@
 
     .crop-stats-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0,1fr));
+      grid-template-columns: repeat(2, minmax(0,1fr));
       gap: 0;
+    }
+
+    .crop-stats-date {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(60,60,67,.10);
+      color: #8E8E93;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: .1px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    body.dark .crop-stats-date {
+      border-top-color: rgba(255,255,255,.12);
+      color: #98989D;
     }
 
     .crop-stats-grid span {
@@ -326,8 +343,8 @@
       <div class="crop-stats-grid">
         <span><b id="cropStatsCrops">--</b><small>કુલ પાક</small></span>
         <span><b id="cropStatsRows">--</b><small>કુલ રો</small></span>
-        <span><b id="cropStatsDate">--</b><small>તારીખ</small></span>
       </div>
+      <div class="crop-stats-date" id="cropStatsDate">ડેટા તારીખ: --</div>
     </div>
   </a>
   <a class="card" href="https://zarnal.github.io/khetigram/marketyard.html">
@@ -338,8 +355,8 @@
       <div class="crop-stats-grid">
         <span><b id="marketStatsMarkets">--</b><small>કુલ માર્કેટ</small></span>
         <span><b id="marketStatsRows">--</b><small>કુલ રો</small></span>
-        <span><b id="marketStatsDate">--</b><small>તારીખ</small></span>
       </div>
+      <div class="crop-stats-date" id="marketStatsDate">ડેટા તારીખ: --</div>
     </div>
   </a>
 
@@ -376,98 +393,75 @@
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
   });
 
-  // 🌾 Live crop + market statistics from the same API used by marketyard.html
-  // Only the crop card gets crop statistics; only the market card gets market statistics.
+  // Live Gujarat statistics: use the actual Agmarknet arrival_date, never the browser's current date.
   (async function loadCropAndMarketCardStats() {
-    const cropRowsEl = document.getElementById('cropStatsRows');
-    const cropCropsEl = document.getElementById('cropStatsCrops');
-    const marketRowsEl = document.getElementById('marketStatsRows');
-    const marketMarketsEl = document.getElementById('marketStatsMarkets');
-    const cropDateEl = document.getElementById('cropStatsDate');
-    const marketDateEl = document.getElementById('marketStatsDate');
-    if (!cropRowsEl || !cropCropsEl || !marketRowsEl || !marketMarketsEl || !cropDateEl || !marketDateEl) return;
-
-    const formatStatDate = records => {
-      const first = Array.isArray(records) && records.length ? records[0] : null;
-      const value = first && (first.Date || first.date || first.DATE || first.arrival_date || first.Arrival_Date || first.arrivalDate);
-      if (!value) return '—';
-      const d = new Date(value);
-      return Number.isNaN(d.getTime()) ? String(value).slice(0, 10) : d.toLocaleDateString('en-IN', {day:'2-digit', month:'short'});
-    };
+    const el = id => document.getElementById(id);
+    const cropRowsEl = el('cropStatsRows'), cropCropsEl = el('cropStatsCrops');
+    const marketRowsEl = el('marketStatsRows'), marketMarketsEl = el('marketStatsMarkets');
+    const cropDateEl = el('cropStatsDate'), marketDateEl = el('marketStatsDate');
+    if (![cropRowsEl,cropCropsEl,marketRowsEl,marketMarketsEl,cropDateEl,marketDateEl].every(Boolean)) return;
 
     const API_KEY = '579b464db66ec23bdd0000017185aa4a01fb494e47104dff02edf1ba';
-    const DAILY_URL = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${API_KEY}&format=json&limit=10000&offset=0&filters[state]=Gujarat`;
+    const API_URL = 'https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070';
+
+    // Agmarknet dates are commonly DD/MM/YYYY. Do not pass them to Date(),
+    // because JavaScript may interpret them as MM/DD/YYYY.
+    function dateToISO(value) {
+      const v = String(value ?? '').trim();
+      let m = v.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);
+      if (m) {
+        const dd = Number(m[1]), mm = Number(m[2]), yyyy = Number(m[3]);
+        const d = new Date(Date.UTC(yyyy, mm - 1, dd));
+        if (d.getUTCFullYear() === yyyy && d.getUTCMonth() === mm - 1 && d.getUTCDate() === dd)
+          return yyyy + '-' + String(mm).padStart(2,'0') + '-' + String(dd).padStart(2,'0');
+        return '';
+      }
+      m = v.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      return m ? v : '';
+    }
+    function displayDate(iso) {
+      if (!iso) return 'તારીખ ઉપલબ્ધ નથી';
+      const [y,m,d] = iso.split('-');
+      return 'ડેટા તારીખ: ' + d + '/' + m + '/' + y;
+    }
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
-      try {
-        const res = await fetch(DAILY_URL + '&_refresh=' + Date.now(), { signal: controller.signal, cache: 'no-store' });
-        if (!res.ok) throw new Error(`API HTTP ${res.status}`);
-        const json = await res.json();
+      const url = API_URL + '?api-key=' + encodeURIComponent(API_KEY) +
+        '&format=json&limit=10000&offset=0&filters[state]=Gujarat&_=' + Date.now();
+      const response = await fetch(url, {cache:'no-store'});
+      if (!response.ok) throw new Error('API HTTP ' + response.status);
+      const payload = await response.json();
+      const sourceRows = Array.isArray(payload.records) ? payload.records : [];
+      const records = sourceRows.filter(r => {
+        const modal = Number(String(r.modal_price ?? r.Modal_Price ?? '').replace(/,/g,''));
+        const max = Number(String(r.max_price ?? r.Max_Price ?? '').replace(/,/g,''));
+        return modal > 0 || max > 0;
+      });
 
-        const records = (Array.isArray(json.records) ? json.records : [])
-          .filter(r => {
-            const modal = Number(String(r.modal_price ?? '').replace(/,/g, ''));
-            const max = Number(String(r.max_price ?? '').replace(/,/g, ''));
-            return modal > 0 || max > 0;
-          });
+      const crops = new Set(), markets = new Set();
+      let latestISO = '';
+      records.forEach(r => {
+        const crop = String(r.commodity ?? r.Commodity ?? '').trim();
+        const market = String(r.market ?? r.Market ?? '').trim();
+        if (crop) crops.add(crop.toLocaleLowerCase());
+        if (market) markets.add(market.toLocaleLowerCase());
+        const rawDate = r.arrival_date ?? r.Arrival_Date ?? r.date ?? r.Date ?? '';
+        const iso = dateToISO(rawDate);
+        if (iso && (!latestISO || iso > latestISO)) latestISO = iso;
+      });
 
-        const crops = new Set();
-        const markets = new Set();
-
-        records.forEach(r => {
-          const crop = String(r.commodity ?? r.Commodity ?? '').trim();
-          const market = String(r.market ?? r.Market ?? '').trim();
-          if (crop) crops.add(crop.toLowerCase());
-          if (market) markets.add(market.toLowerCase());
-        });
-
-        // Use the latest date actually present in the API response.
-        const getRecordDate = record => {
-          if (!record || typeof record !== 'object') return '';
-          const key = Object.keys(record).find(k =>
-            /^(arrival[_ ]?date|date|trade[_ ]?date|price[_ ]?date)$/i.test(k)
-          );
-          return key ? String(record[key] ?? '').trim() : '';
-        };
-
-        const validDates = records
-          .map(getRecordDate)
-          .filter(Boolean)
-          .map(value => {
-            const parsed = new Date(value);
-            return Number.isNaN(parsed.getTime()) ? null : { value, time: parsed.getTime() };
-          })
-          .filter(Boolean)
-          .sort((a, b) => b.time - a.time);
-
-        const latestApiDate = validDates.length
-          ? new Date(validDates[0].time).toLocaleDateString('en-IN', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric'
-            })
-          : '—';
-
-        // Crop card: crop data only.
-        cropRowsEl.textContent = records.length.toLocaleString('en-IN');
-        cropCropsEl.textContent = crops.size.toLocaleString('en-IN');
-        cropDateEl.textContent = latestApiDate;
-
-        // Market card: market data only.
-        marketRowsEl.textContent = records.length.toLocaleString('en-IN');
-        marketMarketsEl.textContent = markets.size.toLocaleString('en-IN');
-        marketDateEl.textContent = latestApiDate;
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      cropRowsEl.textContent = records.length.toLocaleString('en-IN');
+      cropCropsEl.textContent = crops.size.toLocaleString('en-IN');
+      marketRowsEl.textContent = records.length.toLocaleString('en-IN');
+      marketMarketsEl.textContent = markets.size.toLocaleString('en-IN');
+      const dateText = displayDate(latestISO);
+      cropDateEl.textContent = dateText;
+      marketDateEl.textContent = dateText;
     } catch (error) {
-      console.warn('Crop/market card statistics request failed:', error);
-      cropRowsEl.textContent = '--';
-      cropCropsEl.textContent = '--';
-      marketRowsEl.textContent = '--';
-      marketMarketsEl.textContent = '--';
+      console.warn('Live crop/market statistics unavailable:', error);
+      cropRowsEl.textContent = cropCropsEl.textContent = '--';
+      marketRowsEl.textContent = marketMarketsEl.textContent = '--';
+      cropDateEl.textContent = marketDateEl.textContent = 'ડેટા અપડેટ થઈ શક્યો નથી';
     }
   })();
 
