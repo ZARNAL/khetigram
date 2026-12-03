@@ -407,11 +407,13 @@
     function dateToISO(value) {
       const v = String(value ?? '').trim();
       if (!v) return '';
-      const p = v.split(/[\\/.-]/).map(x => x.trim());
-      if (p.length !== 3 || p.some(x => !/^\\d+$/.test(x))) return '';
+      // Accept API dates such as DD/MM/YYYY, DD-MM-YYYY and YYYY-MM-DD.
+      const p = v.replace(/[.-]/g, '/').split('/').map(x => x.trim());
+      if (p.length !== 3 || p.some(x => x === '' || !Number.isInteger(Number(x)))) return '';
       let y, m, d;
       if (p[0].length === 4) [y,m,d] = p.map(Number);
       else [d,m,y] = p.map(Number);
+      if (y < 1000 || y > 9999 || m < 1 || m > 12 || d < 1 || d > 31) return '';
       const check = new Date(Date.UTC(y,m-1,d));
       if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m-1 || check.getUTCDate() !== d) return '';
       return String(y).padStart(4,'0') + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0');
