@@ -344,7 +344,7 @@
         <span><b id="cropStatsCrops">--</b><small>કુલ પાક</small></span>
         <span><b id="cropStatsRows">--</b><small>કુલ રો</small></span>
       </div>
-      <div class="crop-stats-date" id="cropStatsDate">ડેટા તારીખ: --</div>
+      <div class="crop-stats-date" id="cropStatsDate">--</div>
     </div>
   </a>
   <a class="card" href="https://zarnal.github.io/khetigram/marketyard.html">
@@ -356,7 +356,7 @@
         <span><b id="marketStatsMarkets">--</b><small>કુલ માર્કેટ</small></span>
         <span><b id="marketStatsRows">--</b><small>કુલ રો</small></span>
       </div>
-      <div class="crop-stats-date" id="marketStatsDate">ડેટા તારીખ: --</div>
+      <div class="crop-stats-date" id="marketStatsDate">--</div>
     </div>
   </a>
 
@@ -422,7 +422,7 @@
     function displayDate(iso) {
       if (!iso) return 'તારીખ ઉપલબ્ધ નથી';
       const [y,m,d] = iso.split('-');
-      return 'ડેટા તારીખ: ' + d + '/' + m + '/' + y;
+      return '' + d + '/' + m + '/' + y;
     }
 
     try {
