@@ -752,6 +752,37 @@
             gap: 8px;
         }
 
+        .raw-data-panel {
+            background: #0F1115;
+            color: #D7E0EA;
+            border-radius: 16px;
+            border: 1px solid rgba(0,0,0,0.12);
+            overflow: hidden;
+        }
+        .raw-data-toolbar {
+            padding: 8px 12px;
+            background: #171A21;
+            color: #8FA1B5;
+            font-size: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .raw-data-pre {
+            margin: 0;
+            padding: 12px;
+            max-height: 360px;
+            overflow: auto;
+            white-space: pre;
+            font: 10px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            color: #D7E0EA;
+        }
+        @media (max-width: 480px) {
+            .stat-grid-4 { grid-template-columns: repeat(2, 1fr); }
+        }
+
         .stat-box {
             border-radius: 16px;
             padding: 10px 6px;
@@ -1041,12 +1072,15 @@
 
                 <!-- Segmented Switch -->
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                    <div class="segmented-control" style="padding:3px;">
+                    <div class="segmented-control" style="padding:3px; overflow-x:auto; max-width:100%;">
                         <button type="button" id="statsTabApmc" class="tap-spring seg-btn-active">
                             🏛️ યાર્ડ મુજબ રો
                         </button>
                         <button type="button" id="statsTabCrop" class="tap-spring seg-btn-inactive">
                             🌾 પાક મુજબ રો
+                        </button>
+                        <button type="button" id="statsTabRaw" class="tap-spring seg-btn-inactive">
+                            🧾 Raw Data
                         </button>
                     </div>
                     <select id="statsSortSelect" style="background:#F2F2F7; color:#1C1C1E; font-size:11px; font-weight:700; padding:6px 12px; border-radius:9999px; outline:none;">
@@ -1058,6 +1092,15 @@
 
                 <!-- Breakdown List -->
                 <div id="statsBreakdownList" style="background:#FFF; border:1px solid rgba(0,0,0,0.06); border-radius:16px; max-height:256px; overflow-y:auto;"></div>
+
+                <!-- Raw API Data: shown exactly as received, without grouping or transformation -->
+                <div id="statsRawDataPanel" class="raw-data-panel hidden">
+                    <div class="raw-data-toolbar">
+                        <span>RAW API DATA • મૂળ ડેટા</span>
+                        <span id="statsRawDataCount">0 records</span>
+                    </div>
+                    <pre id="statsRawDataPre" class="raw-data-pre"></pre>
+                </div>
             </div>
         </div>
     </div>
@@ -1179,6 +1222,10 @@
             statFilteredInfo: document.getElementById('statFilteredInfo'),
             statsTabApmc: document.getElementById('statsTabApmc'),
             statsTabCrop: document.getElementById('statsTabCrop'),
+            statsTabRaw: document.getElementById('statsTabRaw'),
+            statsRawDataPanel: document.getElementById('statsRawDataPanel'),
+            statsRawDataPre: document.getElementById('statsRawDataPre'),
+            statsRawDataCount: document.getElementById('statsRawDataCount'),
             statsSortSelect: document.getElementById('statsSortSelect'),
             statsBreakdownList: document.getElementById('statsBreakdownList')
         };
@@ -2199,6 +2246,16 @@ return;
             if (!els.statsModalOverlay) return;
 
             const totalRows = state.rawRecords.length;
+
+            // Raw Data tab: display the original API records exactly as stored in state.rawRecords.
+            const isRawView = state.statsViewTab === 'raw';
+            if (els.statsRawDataPanel) els.statsRawDataPanel.classList.toggle('hidden', !isRawView);
+            if (els.statsBreakdownList) els.statsBreakdownList.classList.toggle('hidden', isRawView);
+            if (isRawView && els.statsRawDataPre) {
+                els.statsRawDataPre.textContent = JSON.stringify(state.rawRecords, null, 2);
+                if (els.statsRawDataCount) els.statsRawDataCount.textContent = totalRows.toLocaleString('en-IN') + ' records';
+            }
+
             const apmcMap = new Map();
             const cropMap = new Map();
             const districtSet = new Set();
@@ -2268,6 +2325,8 @@ return;
             const activeList = state.statsViewTab === 'apmc'
                 ? Array.from(apmcMap.values())
                 : Array.from(cropMap.values());
+
+            if (isRawView) return;
 
             activeList.sort((a, b) => {
                 if (state.statsSort === 'count_asc') return a.count - b.count;
@@ -2527,6 +2586,7 @@ return;
                     state.statsViewTab = 'apmc';
                     els.statsTabApmc.className = 'tap-spring seg-btn-active';
                     els.statsTabCrop.className = 'tap-spring seg-btn-inactive';
+                    if (els.statsTabRaw) els.statsTabRaw.className = 'tap-spring seg-btn-inactive';
                     renderStatsModal();
                 });
             }
@@ -2535,6 +2595,16 @@ return;
                     state.statsViewTab = 'crop';
                     els.statsTabCrop.className = 'tap-spring seg-btn-active';
                     els.statsTabApmc.className = 'tap-spring seg-btn-inactive';
+                    if (els.statsTabRaw) els.statsTabRaw.className = 'tap-spring seg-btn-inactive';
+                    renderStatsModal();
+                });
+            }
+            if (els.statsTabRaw) {
+                els.statsTabRaw.addEventListener('click', () => {
+                    state.statsViewTab = 'raw';
+                    els.statsTabRaw.className = 'tap-spring seg-btn-active';
+                    els.statsTabApmc.className = 'tap-spring seg-btn-inactive';
+                    els.statsTabCrop.className = 'tap-spring seg-btn-inactive';
                     renderStatsModal();
                 });
             }
