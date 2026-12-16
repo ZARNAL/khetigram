@@ -2701,23 +2701,31 @@ return;
             }
 
             // The export is intentionally limited to rows currently rendered and visible.
-            const source = document.getElementById('compactPriceListContainer');
-            const rows = source ? Array.from(source.querySelectorAll('.price-list-row')).filter(function (row) {
-                return !!(row.getClientRects().length && getComputedStyle(row).display !== 'none' &&
-                    getComputedStyle(row).visibility !== 'hidden');
-            }) : [];
+            const isVisible = function (node) {
+                const style = getComputedStyle(node);
+                return !!(node.getClientRects().length && style.display !== 'none' &&
+                    style.visibility !== 'hidden' && Number(style.opacity) !== 0);
+            };
 
-            if (!rows.length) {
-                alert('હાલમાં PDF બનાવવા માટે કોઈ દેખાતી પાક ભાવની પંક્તિ નથી. પહેલા પાક પસંદ કરો.');
+            // First export the visible filtered price rows; on the default crop screen,
+            // export the currently visible crop cards instead.
+            const source = document.getElementById('compactPriceListContainer');
+            const rows = source ? Array.from(source.querySelectorAll('.price-list-row')).filter(isVisible) : [];
+            const cropCards = rows.length ? [] :
+                Array.from(document.querySelectorAll('#cropCollageContainer .collage-crop-btn')).filter(isVisible);
+
+            if (!rows.length && !cropCards.length) {
+                alert('હાલમાં PDF બનાવવા માટે કોઈ દેખાતી પાક પંક્તિ કે પાક કાર્ડ નથી.');
                 return;
             }
 
-            const heading = document.querySelector('#selectedCropHeroBanner .crop-title, #selectedCropHeroBanner h1, #selectedCropHeroBanner h2');
-            const cropTitle = heading ? safeText(heading.innerText) : 'પાકના બજાર ભાવ';
+            const heading = document.querySelector('#selectedCropHeroTitle');
+            const cropTitle = heading && isVisible(heading) ? safeText(heading.innerText) :
+                (rows.length ? 'પાકના બજાર ભાવ' : 'દેખાતા પાક');
             const headerRow = document.querySelector('.table-header-row');
-            const headers = headerRow ? Array.from(headerRow.children).map(function (el) {
+            const headers = rows.length && headerRow ? Array.from(headerRow.children).map(function (el) {
                 return safeText(el.innerText);
-            }) : ['પાક / જાત', 'ઓછો', 'સરેરાશ', 'ઊંચો'];
+            }) : (rows.length ? ['પાક / જાત', 'ઓછો', 'સરેરાશ', 'ઊંચો'] : ['પાકનું નામ', 'માર્કેટ યાર્ડ']);
 
             content.innerHTML = '';
             const top = document.createElement('div');
@@ -2752,18 +2760,32 @@ return;
             table.appendChild(thead);
 
             const tbody = document.createElement('tbody');
-            rows.forEach(function (row, index) {
-                const cells = Array.from(row.children).map(function (cell) {
-                    return safeText(cell.innerText);
+            if (rows.length) {
+                rows.forEach(function (row, index) {
+                    const cells = Array.from(row.children).map(function (cell) {
+                        return safeText(cell.innerText);
+                    });
+                    const tr = document.createElement('tr');
+                    cells.forEach(function (value, cellIndex) {
+                        tr.appendChild(makeCell('td', value, 'padding:9px 7px;vertical-align:top;border-bottom:1px solid #E5E7EB;color:' +
+                            (cellIndex === 2 ? '#1769AA' : '#273444') + ';' + (cellIndex > 0 ? 'text-align:right;' : '') +
+                            (index % 2 ? 'background:#F8FAFC;' : '')));
+                    });
+                    tbody.appendChild(tr);
                 });
-                const tr = document.createElement('tr');
-                cells.forEach(function (value, cellIndex) {
-                    tr.appendChild(makeCell('td', value, 'padding:9px 7px;vertical-align:top;border-bottom:1px solid #E5E7EB;color:' +
-                        (cellIndex === 2 ? '#1769AA' : '#273444') + ';' + (cellIndex > 0 ? 'text-align:right;' : '') +
-                        (index % 2 ? 'background:#F8FAFC;' : '')));
+            } else {
+                cropCards.forEach(function (card, index) {
+                    const name = card.querySelector('.crop-card-name');
+                    const yards = card.querySelector('.crop-card-yards');
+                    const tr = document.createElement('tr');
+                    [name ? safeText(name.innerText) : safeText(card.innerText),
+                     yards ? safeText(yards.innerText) : ''].forEach(function (value) {
+                        tr.appendChild(makeCell('td', value, 'padding:9px 7px;border-bottom:1px solid #E5E7EB;color:#273444;' +
+                            (index % 2 ? 'background:#F8FAFC;' : '')));
+                    });
+                    tbody.appendChild(tr);
                 });
-                tbody.appendChild(tr);
-            });
+            }
             table.appendChild(tbody);
             content.appendChild(table);
 
@@ -2817,28 +2839,29 @@ return;
                     enableLinks: true
                 };
 
-                const pdfBlob = await window.html2pdf().set(options).from(template).outputPdf('blob');
-                if (!pdfBlob || !pdfBlob.size) throw new Error('Generated PDF is empty');
-
-                const pdfFile = new File([pdfBlob], filename, { type: 'application/pdf' });
-                const canShareFile = !!(navigator.share && navigator.canShare &&
-                    navigator.canShare({ files: [pdfFile] }));
-
-                if (canShareFile) {
-                    // Android app: hand the PDF to the system share/save sheet when supported.
-                    await navigator.share({ files: [pdfFile], title: 'ખેતીગ્રામ પાક ભાવ PDF' });
-                } else {
-                    // Browser fallback: download the generated PDF blob.
-                    const blobUrl = URL.createObjectURL(pdfBlob);
-                    const downloadLink = document.createElement('a');
-                    downloadLink.href = blobUrl;
-                    downloadLink.download = filename;
-                    downloadLink.style.display = 'none';
-                    document.body.appendChild(downloadLink);
-                    downloadLink.click();
-                    downloadLink.remove();
-                    setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 60000);
+                // Follow html2pdf's documented rendering pipeline explicitly.
+                const worker = window.html2pdf().set(options).from(template).toCanvas();
+                const canvas = await worker.get('canvas');
+                if (!canvas || canvas.width < 10 || canvas.height < 10) {
+                    throw new Error('PDF capture canvas is empty');
                 }
+                const ctx = canvas.getContext('2d');
+                const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                let hasInk = false;
+                for (let p = 0; p < pixels.length; p += 160) {
+                    if (pixels[p] < 245 || pixels[p + 1] < 245 || pixels[p + 2] < 245) {
+                        hasInk = true;
+                        break;
+                    }
+                }
+                if (!hasInk) throw new Error('PDF capture is blank; refusing to save a blank file');
+
+                const pdfBlob = await worker.toPdf().outputPdf('blob');
+                if (!pdfBlob || pdfBlob.size < 500) throw new Error('Generated PDF is empty or incomplete');
+
+                // Browser download: use the library's native save flow rather than a Blob URL.
+                // Blob URLs are not handled by many Android WebView download clients.
+                await worker.save(filename);
             } catch (error) {
                 console.error('Khetigram PDF export failed:', error);
                 alert('PDF બનાવવામાં સમસ્યા આવી. Chrome માં ફરી પ્રયાસ કરો. એપમાં ડાઉનલોડ ન થાય તો એપના WebView માં PDF download/share support જરૂરી છે.');
