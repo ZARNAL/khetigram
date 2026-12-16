@@ -2767,7 +2767,7 @@ return;
                 }
                 stage = document.createElement('div');
                 stage.setAttribute('aria-hidden', 'true');
-                stage.style.cssText = 'position:fixed;left:0;top:0;width:794px;min-height:1123px;background:#ffffff;z-index:-1;opacity:0.01;pointer-events:none;overflow:visible;';
+                stage.style.cssText = 'position:fixed;left:0;top:0;width:794px;min-height:1123px;background:#ffffff;z-index:2147483000;opacity:1;pointer-events:none;overflow:visible;color:#1c1c1e;';
                 stage.appendChild(parsedDocument.body.cloneNode(true));
                 document.body.appendChild(stage);
                 try {
