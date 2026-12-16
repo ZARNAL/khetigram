@@ -2759,11 +2759,16 @@ return;
             let stage;
             let objectUrl;
             try {
-                const wrapper = document.createElement('div');
-                wrapper.innerHTML = buildPdfHtml(data);
+                // Parse the complete HTML document with DOMParser. Assigning a full
+                // document string to a DIV strips the BODY element in HTML fragment mode.
+                const parsedDocument = new DOMParser().parseFromString(buildPdfHtml(data), 'text/html');
+                if (!parsedDocument.body || !parsedDocument.body.children.length) {
+                    throw new Error('PDF layout તૈયાર થઈ શક્યું નથી.');
+                }
                 stage = document.createElement('div');
-                stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#ffffff;z-index:-1;pointer-events:none;';
-                stage.appendChild(wrapper.querySelector('body').cloneNode(true));
+                stage.setAttribute('aria-hidden', 'true');
+                stage.style.cssText = 'position:fixed;left:0;top:0;width:794px;min-height:1123px;background:#ffffff;z-index:-1;opacity:0.01;pointer-events:none;overflow:visible;';
+                stage.appendChild(parsedDocument.body.cloneNode(true));
                 document.body.appendChild(stage);
                 try {
                     if (document.fonts && document.fonts.ready) await document.fonts.ready;
