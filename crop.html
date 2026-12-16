@@ -2671,7 +2671,7 @@ return;
         }).format(new Date());
 
         function safeText(value) {
-            return String(value || '').replace(/\\s+/g, ' ').trim();
+            return String(value || '').replace(/\s+/g, ' ').trim();
         }
 
         function getActiveFilterSummary() {
@@ -2845,11 +2845,16 @@ return;
                 if (!canvas || canvas.width < 10 || canvas.height < 10) {
                     throw new Error('PDF capture canvas is empty');
                 }
-                const ctx = canvas.getContext('2d');
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                if (!ctx) throw new Error('Could not inspect the PDF capture canvas');
                 const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
                 let hasInk = false;
-                for (let p = 0; p < pixels.length; p += 160) {
-                    if (pixels[p] < 245 || pixels[p + 1] < 245 || pixels[p + 2] < 245) {
+
+                // Inspect every pixel so small Gujarati text or thin table lines
+                // cannot be missed by sparse sampling.
+                for (let p = 0; p < pixels.length; p += 4) {
+                    if (pixels[p + 3] > 0 &&
+                        (pixels[p] < 250 || pixels[p + 1] < 250 || pixels[p + 2] < 250)) {
                         hasInk = true;
                         break;
                     }
