@@ -2655,16 +2655,11 @@ return;
         });
     </script>
 
-    <!-- Dedicated A4 PDF export: independent of the responsive on-screen grid. -->
-    <div id="khetigramCropPdfTemplate" aria-hidden="true" style="display:none;position:absolute;left:0;top:0;width:794px;box-sizing:border-box;background:#fff;color:#1C1C1E;font-family:'Noto Sans Gujarati',sans-serif;padding:36px 36px 30px;">
-        <div id="khetigramCropPdfContent" style="width:722px;box-sizing:border-box;background:#fff;"></div>
-    </div>
+    <!-- Native browser print-to-PDF export. Avoids html2canvas rasterization and preserves Gujarati text. -->
     <script>
     (function () {
         const button = document.getElementById('downloadCropPdfBtn');
-        const template = document.getElementById('khetigramCropPdfTemplate');
-        const content = document.getElementById('khetigramCropPdfContent');
-        if (!button || !template || !content) return;
+        if (!button) return;
 
         const clean = value => String(value == null ? '' : value).replace(/\\s+/g, ' ').trim();
         const visible = node => {
@@ -2673,14 +2668,11 @@ return;
             return !!(node.getClientRects().length && css.display !== 'none' &&
                 css.visibility !== 'hidden' && Number(css.opacity) !== 0);
         };
-        const el = (tag, text, css) => {
-            const node = document.createElement(tag);
-            node.textContent = text;
-            if (css) node.style.cssText = css;
-            return node;
-        };
+        const escapeHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+            '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+        }[ch]));
 
-        function collectVisibleData() {
+        function readRows() {
             const source = document.getElementById('compactPriceListContainer');
             const rows = source ? Array.from(source.querySelectorAll('.price-list-row')).filter(visible) : [];
             if (rows.length) {
@@ -2689,21 +2681,18 @@ return;
                     title: clean(document.getElementById('selectedCropHeroTitle')?.innerText) || 'પાકના બજાર ભાવ',
                     records: rows.map(row => {
                         const first = row.children[0];
-                        const primary = clean(first?.querySelector('.crop-price-primary')?.innerText) ||
-                            clean(first?.innerText);
+                        const primary = clean(first?.querySelector('.crop-price-primary')?.innerText) || clean(first?.innerText);
                         const variety = clean(first?.querySelector('.variety-badge')?.innerText);
                         const secondary = clean(first?.querySelector('.crop-price-secondary')?.innerText);
-                        const name = [primary, variety, secondary].filter(Boolean).join(' • ');
                         return {
-                            name,
+                            name: [primary, variety, secondary].filter(Boolean).join(' • '),
                             min: clean(row.children[1]?.innerText),
                             modal: clean(row.children[2]?.innerText),
                             max: clean(row.children[3]?.innerText)
                         };
-                    }).filter(item => item.name || item.min || item.modal || item.max)
+                    }).filter(r => r.name || r.min || r.modal || r.max)
                 };
             }
-
             const cards = Array.from(document.querySelectorAll('#cropCollageContainer .collage-crop-btn')).filter(visible);
             return {
                 kind: 'crops',
@@ -2711,154 +2700,81 @@ return;
                 records: cards.map(card => ({
                     name: clean(card.querySelector('.crop-card-name')?.innerText) || clean(card.innerText),
                     yards: clean(card.querySelector('.crop-card-yards')?.innerText)
-                })).filter(item => item.name)
+                })).filter(r => r.name)
             };
         }
 
-        function addTable(records, kind) {
-            const table = document.createElement('table');
-            table.style.cssText = 'width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;direction:ltr;';
-            const colgroup = document.createElement('colgroup');
-            (kind === 'prices' ? ['46%','18%','18%','18%'] : ['58%','42%']).forEach(width => {
-                const col = document.createElement('col');
-                col.style.width = width;
-                colgroup.appendChild(col);
-            });
-            table.appendChild(colgroup);
+        button.addEventListener('click', function () {
+            const data = readRows();
+            if (!data.records.length) {
+                alert('હાલમાં PDF બનાવવા માટે કોઈ દેખાતી માહિતી ઉપલબ્ધ નથી. પહેલા પાક પસંદ કરો અથવા ડેટા લોડ થવા દો.');
+                return;
+            }
 
-            const thead = document.createElement('thead');
-            const header = document.createElement('tr');
-            const labels = kind === 'prices'
+            // Open synchronously inside the click event so Chrome does not block the print window.
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) {
+                alert('PDF વિન્ડો ખોલી શકાઈ નથી. Chrome માં pop-ups મંજૂર કરીને ફરી પ્રયાસ કરો.');
+                return;
+            }
+
+            const isPrices = data.kind === 'prices';
+            const headings = isPrices
                 ? ['પાક / માર્કેટ યાર્ડ અને જાત', 'ઓછો ભાવ', 'સરેરાશ ભાવ', 'ઊંચો ભાવ']
                 : ['પાકનું નામ', 'માર્કેટ યાર્ડ'];
-            labels.forEach((label, index) => {
-                const th = el('th', label);
-                th.style.cssText = 'padding:10px 7px;background:#EEF4FA;border-bottom:1px solid #D7E0EA;color:#334155;font-weight:800;text-align:' + (index ? 'right' : 'left') + ';vertical-align:middle;overflow-wrap:anywhere;';
-                header.appendChild(th);
-            });
-            thead.appendChild(header);
-            table.appendChild(thead);
+            const colWidths = isPrices ? ['46%','18%','18%','18%'] : ['58%','42%'];
+            const rowsHtml = data.records.map((r, i) => {
+                const values = isPrices ? [r.name, r.min, r.modal, r.max] : [r.name, r.yards];
+                return '<tr class="' + (i % 2 ? 'alternate' : '') + '">' +
+                    values.map((v, j) => '<td class="' + (j ? 'numeric' : '') + (isPrices && j === 2 ? ' average' : '') + '">' +
+                        escapeHtml(v || '—') + '</td>').join('') + '</tr>';
+            }).join('');
+            const headHtml = headings.map((h, i) => '<th class="' + (i ? 'numeric' : '') + '">' + escapeHtml(h) + '</th>').join('');
+            const dateText = new Intl.DateTimeFormat('gu-IN', {day:'numeric',month:'long',year:'numeric'}).format(new Date());
+            const datePill = document.querySelector('#navDateControlsBar .date-pill.pill-dark');
+            const unitPill = document.querySelector('#btnUnitMann.seg-btn-active, #btnUnitQuintal.seg-btn-active');
+            const metaText = [dateText, datePill && clean(datePill.innerText), unitPill && clean(unitPill.innerText)].filter(Boolean).join(' • ');
 
-            const tbody = document.createElement('tbody');
-            records.forEach((record, index) => {
-                const tr = document.createElement('tr');
-                tr.style.pageBreakInside = 'avoid';
-                tr.style.breakInside = 'avoid';
-                const values = kind === 'prices'
-                    ? [record.name, record.min, record.modal, record.max]
-                    : [record.name, record.yards];
-                values.forEach((value, cellIndex) => {
-                    const td = el('td', value || '—');
-                    td.style.cssText = 'padding:9px 7px;border-bottom:1px solid #E5EAF0;color:' +
-                        (kind === 'prices' && cellIndex === 2 ? '#075EAD' : '#263445') +
-                        ';text-align:' + (cellIndex ? 'right' : 'left') +
-                        ';vertical-align:top;line-height:1.55;overflow-wrap:anywhere;' +
-                        (index % 2 ? 'background:#F7F9FC;' : 'background:#FFFFFF;');
-                    tr.appendChild(td);
-                });
-                tbody.appendChild(tr);
-            });
-            table.appendChild(tbody);
-            return table;
-        }
+            const html = '<!doctype html><html lang="gu"><head><meta charset="utf-8">' +
+                '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+                '<title>Khetigram - ' + escapeHtml(data.title) + '</title>' +
+                '<link rel="preconnect" href="https://fonts.googleapis.com">' +
+                '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
+                '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;500;600;700;800&display=swap" rel="stylesheet">' +
+                '<style>' +
+                '@page{size:A4 portrait;margin:14mm 13mm 16mm}' +
+                '*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#1c1c1e}' +
+                'body{font-family:"Noto Sans Gujarati",sans-serif;font-size:10pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+                '.page{width:100%;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 0 12px;border-bottom:1px solid #dfe5ec;margin-bottom:16px}' +
+                '.brand{display:flex;align-items:center;gap:10px}.logo{width:38px;height:38px;border-radius:50%;background:#007aff;color:white;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16pt}' +
+                '.brand-name{font-size:18pt;font-weight:800;line-height:1.3}.subtitle{font-size:9pt;color:#64748b;margin-top:2px}.meta{text-align:right;font-size:8.5pt;color:#475569;max-width:45%}' +
+                '.section-title{font-size:12pt;font-weight:800;margin:0 0 9px}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt}' +
+                'col{width:auto}th{background:#edf3f9;color:#334155;font-weight:800;padding:9px 7px;border-bottom:1px solid #d5dee8;text-align:left;vertical-align:middle;overflow-wrap:anywhere}' +
+                'td{padding:8px 7px;border-bottom:1px solid #e5eaf0;vertical-align:top;line-height:1.5;overflow-wrap:anywhere;word-break:normal}' +
+                '.numeric{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.average{color:#075eae;font-weight:700}.alternate td{background:#f7f9fc}' +
+                'thead{display:table-header-group}tfoot{display:table-footer-group}tr{break-inside:avoid;page-break-inside:avoid}' +
+                '.footer{margin-top:14px;padding-top:9px;border-top:1px solid #dfe5ec;color:#64748b;font-size:8pt;break-inside:avoid}' +
+                '.footer a{display:inline-block;margin-top:5px;padding:5px 10px;border-radius:20px;background:#1c1c1e;color:#fff;text-decoration:none;font-weight:700}' +
+                '@media screen{body{background:#eef1f5;padding:20px}.page{max-width:184mm;background:#fff;padding:14mm 13mm;box-shadow:0 2px 16px #00000012}.print-hint{max-width:184mm;margin:0 auto 12px;padding:10px 14px;border-radius:10px;background:#e8f2ff;color:#174f87;font-size:13px}}' +
+                '@media print{.print-hint{display:none}}' +
+                '</style></head><body>' +
+                '<div class="print-hint">PDF બનાવવા માટે Print dialog માં “Save as PDF” પસંદ કરો.</div>' +
+                '<main class="page"><header class="top"><div class="brand"><div class="logo">ખે</div><div><div class="brand-name">ખેતીગ્રામ</div><div class="subtitle">' + escapeHtml(data.title) + '</div></div></div>' +
+                '<div class="meta">' + escapeHtml(metaText) + '</div></header>' +
+                '<h1 class="section-title">' + (isPrices ? 'બજાર ભાવની વિગતો' : 'પાકની યાદી') + '</h1>' +
+                '<table><colgroup>' + colWidths.map(w => '<col style="width:' + w + '">').join('') + '</colgroup><thead><tr>' + headHtml + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+                '<footer class="footer">ખેતીગ્રામ એપ સાથે મેળવો ગુજરાતના બજાર ભાવની માહિતી.<br><a href="https://play.google.com/store/apps/details?id=com.ladolakhetigram.khetigram">ખેતીગ્રામ એપ ડાઉનલોડ કરો</a></footer></main>' +
+                '<script>window.addEventListener("load",async function(){try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;}catch(e){}setTimeout(function(){window.focus();window.print();},500);});<\/script>' +
+                '</body></html>';
 
-        button.addEventListener('click', async function () {
-            if (typeof window.html2pdf !== 'function') {
-                alert('PDF સેવા લોડ થઈ નથી. ઇન્ટરનેટ જોડાણ તપાસીને પેજ ફરી ખોલો.');
-                return;
-            }
-            const data = collectVisibleData();
-            if (!data.records.length) {
-                alert('હાલમાં PDF બનાવવા માટે કોઈ દેખાતી માહિતી ઉપલબ્ધ નથી.');
-                return;
-            }
-
-            const oldLabel = button.textContent;
-            const oldDisplay = template.style.display;
-            button.disabled = true;
-            button.textContent = 'PDF તૈયાર થઈ રહ્યું છે…';
             try {
-                content.innerHTML = '';
-                const header = document.createElement('div');
-                header.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:13px;margin-bottom:18px;border-bottom:1px solid #DDE4EC;';
-                const brand = document.createElement('div');
-                brand.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:0;';
-                brand.appendChild(el('div', 'ખે', 'width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:#007AFF;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;'));
-                const brandCopy = document.createElement('div');
-                brandCopy.appendChild(el('div', 'ખેતીગ્રામ', 'font-size:20px;font-weight:800;line-height:1.35;'));
-                brandCopy.appendChild(el('div', data.title, 'font-size:11px;color:#64748B;margin-top:2px;'));
-                brand.appendChild(brandCopy);
-                const meta = document.createElement('div');
-                meta.style.cssText = 'max-width:245px;text-align:right;font-size:10px;line-height:1.7;color:#475569;';
-                meta.appendChild(el('div', new Intl.DateTimeFormat('gu-IN', {day:'numeric',month:'long',year:'numeric'}).format(new Date()), 'font-weight:700;color:#1F2937;'));
-                const date = document.querySelector('#navDateControlsBar .date-pill.pill-dark');
-                const unit = document.querySelector('#btnUnitMann.seg-btn-active, #btnUnitQuintal.seg-btn-active');
-                meta.appendChild(el('div', [date && clean(date.innerText), unit && clean(unit.innerText)].filter(Boolean).join(' • ')));
-                header.appendChild(brand);
-                header.appendChild(meta);
-                content.appendChild(header);
-
-                content.appendChild(el('div', data.kind === 'prices' ? 'બજાર ભાવની વિગતો' : 'પાકની યાદી',
-                    'font-size:14px;font-weight:800;margin:0 0 10px;color:#1F2937;'));
-                content.appendChild(addTable(data.records, data.kind));
-
-                const footer = document.createElement('div');
-                footer.style.cssText = 'margin-top:18px;padding-top:10px;border-top:1px solid #DDE4EC;font-size:9px;line-height:1.7;color:#64748B;';
-                footer.appendChild(el('div', 'ખેતીગ્રામ એપ સાથે મેળવો ગુજરાતના બજાર ભાવની માહિતી.'));
-                const link = document.createElement('a');
-                link.href = 'https://play.google.com/store/apps/details?id=com.ladolakhetigram.khetigram';
-                link.textContent = 'ખેતીગ્રામ એપ ડાઉનલોડ કરો';
-                link.style.cssText = 'display:inline-block;margin-top:5px;padding:5px 10px;border-radius:20px;background:#1C1C1E;color:#fff;text-decoration:none;font-weight:700;';
-                footer.appendChild(link);
-                content.appendChild(footer);
-
-                template.style.display = 'block';
-                template.style.position = 'absolute';
-                template.style.left = '0';
-                template.style.top = '0';
-                template.style.width = '794px';
-                template.style.padding = '36px 36px 30px';
-                template.style.background = '#FFFFFF';
-                template.style.zIndex = '2147483647';
-                template.style.opacity = '1';
-                template.style.visibility = 'visible';
-                template.style.pointerEvents = 'none';
-                content.style.width = '722px';
-                content.style.boxSizing = 'border-box';
-                content.style.display = 'block';
-
-                if (document.fonts && document.fonts.ready) await document.fonts.ready;
-                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-                const filename = 'Khetigram-Crop-Prices-' + new Date().toISOString().slice(0,10) + '.pdf';
-                const options = {
-                    margin: 0,
-                    filename,
-                    image: {type:'jpeg',quality:0.98},
-                    html2canvas: {
-                        scale: 2,
-                        useCORS: true,
-                        backgroundColor: '#FFFFFF',
-                        scrollX: 0,
-                        scrollY: 0,
-                        windowWidth: 794,
-                        width: 794,
-                        logging: false
-                    },
-                    jsPDF: {unit:'mm',format:'a4',orientation:'portrait',compress:true},
-                    pagebreak: {mode:['css','legacy'], avoid:['tr']},
-                    enableLinks: true
-                };
-                await window.html2pdf().set(options).from(content).save();
+                printWindow.document.open();
+                printWindow.document.write(html);
+                printWindow.document.close();
             } catch (error) {
-                console.error('Khetigram PDF export failed:', error);
-                alert('PDF બનાવવામાં સમસ્યા આવી: ' + (error && error.message ? String(error.message).slice(0,160) : 'અજાણી ભૂલ'));
-            } finally {
-                template.style.display = oldDisplay || 'none';
-                template.style.visibility = 'visible';
-                template.style.pointerEvents = 'none';
-                button.disabled = false;
-                button.textContent = oldLabel;
+                printWindow.close();
+                console.error('Khetigram print export failed:', error);
+                alert('PDF વિન્ડો તૈયાર થઈ શકી નથી: ' + (error && error.message ? error.message : 'અજાણી ભૂલ'));
             }
         });
     })();
