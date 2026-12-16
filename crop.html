@@ -2839,37 +2839,14 @@ return;
                     enableLinks: true
                 };
 
-                // Follow html2pdf's documented rendering pipeline explicitly.
-                const worker = window.html2pdf().set(options).from(template).toCanvas();
-                const canvas = await worker.get('canvas');
-                if (!canvas || canvas.width < 10 || canvas.height < 10) {
-                    throw new Error('PDF capture canvas is empty');
-                }
-                const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                if (!ctx) throw new Error('Could not inspect the PDF capture canvas');
-                const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-                let hasInk = false;
-
-                // Inspect every pixel so small Gujarati text or thin table lines
-                // cannot be missed by sparse sampling.
-                for (let p = 0; p < pixels.length; p += 4) {
-                    if (pixels[p + 3] > 0 &&
-                        (pixels[p] < 250 || pixels[p + 1] < 250 || pixels[p + 2] < 250)) {
-                        hasInk = true;
-                        break;
-                    }
-                }
-                if (!hasInk) throw new Error('PDF capture is blank; refusing to save a blank file');
-
-                const pdfBlob = await worker.toPdf().outputPdf('blob');
-                if (!pdfBlob || pdfBlob.size < 500) throw new Error('Generated PDF is empty or incomplete');
-
-                // Browser download: use the library's native save flow rather than a Blob URL.
-                // Blob URLs are not handled by many Android WebView download clients.
-                await worker.save(filename);
+                // Use html2pdf's single supported worker chain. Avoid reading the
+                // full canvas back into JavaScript, which can fail on large captures
+                // in Chrome/WebView even when the PDF renderer itself is usable.
+                await window.html2pdf().set(options).from(template).save();
             } catch (error) {
                 console.error('Khetigram PDF export failed:', error);
-                alert('PDF બનાવવામાં સમસ્યા આવી. Chrome માં ફરી પ્રયાસ કરો. એપમાં ડાઉનલોડ ન થાય તો એપના WebView માં PDF download/share support જરૂરી છે.');
+                const reason = error && error.message ? String(error.message).slice(0, 180) : 'અજાણી ભૂલ';
+                alert('PDF બનાવવામાં સમસ્યા આવી: ' + reason + '\\nકૃપા કરીને પેજ ફરીથી ખોલીને પ્રયાસ કરો.');
             } finally {
                 template.style.display = oldDisplay || 'none';
                 template.style.opacity = '0';
