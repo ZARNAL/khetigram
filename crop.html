@@ -2750,7 +2750,7 @@ return;
             content.appendChild(title);
 
             const table = document.createElement('table');
-            table.setAttribute('style', 'width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;');
+            table.setAttribute('style', 'display:table;width:688px;max-width:688px;border-collapse:collapse;table-layout:fixed;font-size:10px;');
             const thead = document.createElement('thead');
             const trHead = document.createElement('tr');
             headers.forEach(function (label) {
@@ -2766,6 +2766,8 @@ return;
                         return safeText(cell.innerText);
                     });
                     const tr = document.createElement('tr');
+                    tr.style.pageBreakInside = 'avoid';
+                    tr.style.breakInside = 'avoid';
                     cells.forEach(function (value, cellIndex) {
                         tr.appendChild(makeCell('td', value, 'padding:9px 7px;vertical-align:top;border-bottom:1px solid #E5E7EB;color:' +
                             (cellIndex === 2 ? '#1769AA' : '#273444') + ';' + (cellIndex > 0 ? 'text-align:right;' : '') +
@@ -2778,6 +2780,8 @@ return;
                     const name = card.querySelector('.crop-card-name');
                     const yards = card.querySelector('.crop-card-yards');
                     const tr = document.createElement('tr');
+                    tr.style.pageBreakInside = 'avoid';
+                    tr.style.breakInside = 'avoid';
                     [name ? safeText(name.innerText) : safeText(card.innerText),
                      yards ? safeText(yards.innerText) : ''].forEach(function (value) {
                         tr.appendChild(makeCell('td', value, 'padding:9px 7px;border-bottom:1px solid #E5E7EB;color:#273444;' +
@@ -2790,14 +2794,14 @@ return;
             content.appendChild(table);
 
             const footer = document.createElement('div');
-            footer.setAttribute('style', 'margin-top:18px;padding-top:12px;border-top:1px solid #E5E7EB;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:9px;color:#6B7280;');
+            footer.setAttribute('style', 'margin-top:10px;padding-top:8px;border-top:1px solid #E5E7EB;display:block;font-size:9px;line-height:1.6;color:#6B7280;page-break-inside:avoid;break-inside:avoid;');
             footer.appendChild(makeCell('div', 'ખેતીગ્રામ એપ સાથે મેળવો ગુજરાતના બજાર ભાવની માહિતી.', 'max-width:110mm;'));
             const link = document.createElement('a');
             link.href = 'https://play.google.com/store/apps/details?id=com.ladolakhetigram.khetigram';
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
             link.textContent = 'ખેતીગ્રામ એપ ડાઉનલોડ કરો';
-            link.setAttribute('style', 'display:inline-block;padding:7px 13px;border-radius:999px;background:#1C1C1E;color:#FFFFFF;text-decoration:none;font-weight:700;white-space:nowrap;');
+            link.setAttribute('style', 'display:inline-block;margin-left:12px;padding:5px 10px;border-radius:999px;background:#1C1C1E;color:#FFFFFF;text-decoration:none;font-weight:700;white-space:nowrap;');
             footer.appendChild(link);
             content.appendChild(footer);
 
@@ -2819,10 +2823,14 @@ return;
                 template.style.opacity = '1';
                 template.style.visibility = 'visible';
                 template.style.pointerEvents = 'none';
-                content.style.width = '100%';
-                content.style.minHeight = '1017px';
+                // html2pdf clones the selected node; give it explicit pixel
+                // dimensions so it cannot shrink to the mobile viewport width.
+                content.style.width = '688px';
+                content.style.minHeight = '0';
+                content.style.boxSizing = 'border-box';
                 content.style.background = '#FFFFFF';
                 content.style.color = '#1C1C1E';
+                content.style.display = 'block';
 
                 if (document.fonts && document.fonts.ready) await document.fonts.ready;
                 await new Promise(function (resolve) {
@@ -2840,6 +2848,7 @@ return;
                         backgroundColor: '#FFFFFF',
                         scrollY: 0,
                         windowWidth: 794,
+                        width: 794,
                         logging: false
                     },
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
