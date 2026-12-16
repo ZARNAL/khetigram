@@ -2655,7 +2655,7 @@ return;
         });
     </script>
 
-    <!-- Native browser print-to-PDF export. Avoids html2canvas rasterization and preserves Gujarati text. -->
+    <!-- Downloadable PDF export for desktop browsers and Android WebView -->
     <script>
     (function () {
         const button = document.getElementById('downloadCropPdfBtn');
@@ -2704,81 +2704,103 @@ return;
             };
         }
 
-        button.addEventListener('click', function () {
-            const data = readRows();
-            if (!data.records.length) {
-                alert('હાલમાં PDF બનાવવા માટે કોઈ દેખાતી માહિતી ઉપલબ્ધ નથી. પહેલા પાક પસંદ કરો અથવા ડેટા લોડ થવા દો.');
-                return;
-            }
-
-            // Open synchronously inside the click event so Chrome does not block the print window.
-            const printWindow = window.open('', '_blank');
-            if (!printWindow) {
-                alert('PDF વિન્ડો ખોલી શકાઈ નથી. Chrome માં pop-ups મંજૂર કરીને ફરી પ્રયાસ કરો.');
-                return;
-            }
-
+        function buildPdfHtml(data) {
             const isPrices = data.kind === 'prices';
             const headings = isPrices
                 ? ['પાક / માર્કેટ યાર્ડ અને જાત', 'ઓછો ભાવ', 'સરેરાશ ભાવ', 'ઊંચો ભાવ']
                 : ['પાકનું નામ', 'માર્કેટ યાર્ડ'];
-            const colWidths = isPrices ? ['46%','18%','18%','18%'] : ['58%','42%'];
-            const rowsHtml = data.records.map((r, i) => {
+            const widths = isPrices ? ['46%','18%','18%','18%'] : ['58%','42%'];
+            const rows = data.records.map((r, i) => {
                 const values = isPrices ? [r.name, r.min, r.modal, r.max] : [r.name, r.yards];
                 return '<tr class="' + (i % 2 ? 'alternate' : '') + '">' +
                     values.map((v, j) => '<td class="' + (j ? 'numeric' : '') + (isPrices && j === 2 ? ' average' : '') + '">' +
                         escapeHtml(v || '—') + '</td>').join('') + '</tr>';
             }).join('');
-            const headHtml = headings.map((h, i) => '<th class="' + (i ? 'numeric' : '') + '">' + escapeHtml(h) + '</th>').join('');
+            const header = headings.map((h, i) => '<th class="' + (i ? 'numeric' : '') + '">' + escapeHtml(h) + '</th>').join('');
             const dateText = new Intl.DateTimeFormat('gu-IN', {day:'numeric',month:'long',year:'numeric'}).format(new Date());
             const datePill = document.querySelector('#navDateControlsBar .date-pill.pill-dark');
             const unitPill = document.querySelector('#btnUnitMann.seg-btn-active, #btnUnitQuintal.seg-btn-active');
-            const metaText = [dateText, datePill && clean(datePill.innerText), unitPill && clean(unitPill.innerText)].filter(Boolean).join(' • ');
-
-            const html = '<!doctype html><html lang="gu"><head><meta charset="utf-8">' +
-                '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-                '<title>Khetigram - ' + escapeHtml(data.title) + '</title>' +
-                '<link rel="preconnect" href="https://fonts.googleapis.com">' +
-                '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
+            const meta = [dateText, datePill && clean(datePill.innerText), unitPill && clean(unitPill.innerText)].filter(Boolean).join(' • ');
+            return '<!doctype html><html lang="gu"><head><meta charset="utf-8">' +
                 '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;500;600;700;800&display=swap" rel="stylesheet">' +
                 '<style>' +
-                '@page{size:A4 portrait;margin:14mm 13mm 16mm}' +
                 '*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#1c1c1e}' +
-                'body{font-family:"Noto Sans Gujarati",sans-serif;font-size:10pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-                '.page{width:100%;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 0 12px;border-bottom:1px solid #dfe5ec;margin-bottom:16px}' +
-                '.brand{display:flex;align-items:center;gap:10px}.logo{width:38px;height:38px;border-radius:50%;background:#007aff;color:white;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16pt}' +
-                '.brand-name{font-size:18pt;font-weight:800;line-height:1.3}.subtitle{font-size:9pt;color:#64748b;margin-top:2px}.meta{text-align:right;font-size:8.5pt;color:#475569;max-width:45%}' +
-                '.section-title{font-size:12pt;font-weight:800;margin:0 0 9px}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt}' +
-                'col{width:auto}th{background:#edf3f9;color:#334155;font-weight:800;padding:9px 7px;border-bottom:1px solid #d5dee8;text-align:left;vertical-align:middle;overflow-wrap:anywhere}' +
-                'td{padding:8px 7px;border-bottom:1px solid #e5eaf0;vertical-align:top;line-height:1.5;overflow-wrap:anywhere;word-break:normal}' +
+                'body{width:794px;padding:42px 42px 48px;font-family:"Noto Sans Gujarati",sans-serif;font-size:13px;line-height:1.55}' +
+                '.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid #dfe5ec;margin-bottom:18px}' +
+                '.brand{display:flex;align-items:center;gap:10px}.logo{width:42px;height:42px;border-radius:50%;background:#007aff;color:white;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}' +
+                '.brand-name{font-size:23px;font-weight:800;line-height:1.35}.subtitle{font-size:12px;color:#64748b;margin-top:2px}.meta{text-align:right;font-size:11px;color:#475569;max-width:45%}' +
+                '.section-title{font-size:16px;font-weight:800;margin:0 0 12px}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}' +
+                'th{background:#edf3f9;color:#334155;font-weight:800;padding:10px 8px;border-bottom:1px solid #d5dee8;text-align:left;vertical-align:middle;overflow-wrap:anywhere}' +
+                'td{padding:9px 8px;border-bottom:1px solid #e5eaf0;vertical-align:top;line-height:1.55;overflow-wrap:anywhere;word-break:normal}' +
                 '.numeric{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.average{color:#075eae;font-weight:700}.alternate td{background:#f7f9fc}' +
-                'thead{display:table-header-group}tfoot{display:table-footer-group}tr{break-inside:avoid;page-break-inside:avoid}' +
-                '.footer{margin-top:14px;padding-top:9px;border-top:1px solid #dfe5ec;color:#64748b;font-size:8pt;break-inside:avoid}' +
-                '.footer a{display:inline-block;margin-top:5px;padding:5px 10px;border-radius:20px;background:#1c1c1e;color:#fff;text-decoration:none;font-weight:700}' +
-                '@media screen{body{background:#eef1f5;padding:20px}.page{max-width:184mm;background:#fff;padding:14mm 13mm;box-shadow:0 2px 16px #00000012}.print-hint{max-width:184mm;margin:0 auto 12px;padding:10px 14px;border-radius:10px;background:#e8f2ff;color:#174f87;font-size:13px}}' +
-                '@media print{.print-hint{display:none}}' +
-                '</style></head><body>' +
-                '<div class="print-hint">PDF બનાવવા માટે Print dialog માં “Save as PDF” પસંદ કરો.</div>' +
-                '<main class="page"><header class="top"><div class="brand"><div class="logo">ખે</div><div><div class="brand-name">ખેતીગ્રામ</div><div class="subtitle">' + escapeHtml(data.title) + '</div></div></div>' +
-                '<div class="meta">' + escapeHtml(metaText) + '</div></header>' +
+                'thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.footer{margin-top:18px;padding-top:10px;border-top:1px solid #dfe5ec;color:#64748b;font-size:11px}' +
+                '.footer a{color:#075eae;text-decoration:none;font-weight:700}' +
+                '</style></head><body><header class="top"><div class="brand"><div class="logo">ખે</div><div><div class="brand-name">ખેતીગ્રામ</div><div class="subtitle">' + escapeHtml(data.title) + '</div></div></div>' +
+                '<div class="meta">' + escapeHtml(meta) + '</div></header>' +
                 '<h1 class="section-title">' + (isPrices ? 'બજાર ભાવની વિગતો' : 'પાકની યાદી') + '</h1>' +
-                '<table><colgroup>' + colWidths.map(w => '<col style="width:' + w + '">').join('') + '</colgroup><thead><tr>' + headHtml + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
-                '<footer class="footer">ખેતીગ્રામ એપ સાથે મેળવો ગુજરાતના બજાર ભાવની માહિતી.<br><a href="https://play.google.com/store/apps/details?id=com.ladolakhetigram.khetigram">ખેતીગ્રામ એપ ડાઉનલોડ કરો</a></footer></main>' +
-                '<script>window.addEventListener("load",async function(){try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;}catch(e){}setTimeout(function(){window.focus();window.print();},500);});<\/script>' +
-                '</body></html>';
+                '<table><colgroup>' + widths.map(w => '<col style="width:' + w + '">').join('') + '</colgroup><thead><tr>' + header + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+                '<footer class="footer">ખેતીગ્રામ એપ સાથે મેળવો ગુજરાતના બજાર ભાવની માહિતી.<br><a href="https://play.google.com/store/apps/details?id=com.ladolakhetigram.khetigram">ખેતીગ્રામ એપ ડાઉનલોડ કરો</a></footer></body></html>';
+        }
 
+        button.addEventListener('click', async function () {
+            const data = readRows();
+            if (!data.records.length) {
+                alert('હાલમાં PDF બનાવવા માટે કોઈ દેખાતી માહિતી ઉપલબ્ધ નથી. પહેલા પાક પસંદ કરો અથવા ડેટા લોડ થવા દો.');
+                return;
+            }
+            if (typeof window.html2pdf !== 'function') {
+                alert('PDF લાઇબ્રેરી લોડ થઈ નથી. ઇન્ટરનેટ કનેક્શન તપાસીને ફરી પ્રયાસ કરો.');
+                return;
+            }
+
+            button.disabled = true;
+            const originalText = button.textContent;
+            button.textContent = 'PDF તૈયાર થઈ રહી છે…';
+            let stage;
+            let objectUrl;
             try {
-                printWindow.document.open();
-                printWindow.document.write(html);
-                printWindow.document.close();
+                const wrapper = document.createElement('div');
+                wrapper.innerHTML = buildPdfHtml(data);
+                stage = document.createElement('div');
+                stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#ffffff;z-index:-1;pointer-events:none;';
+                stage.appendChild(wrapper.querySelector('body').cloneNode(true));
+                document.body.appendChild(stage);
+                try {
+                    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+                } catch (_) {}
+                const pdfBlob = await window.html2pdf().set({
+                    margin: [10, 0, 10, 0],
+                    filename: 'Khetigram-Crop-Prices.pdf',
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: 794 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
+                    pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
+                }).from(stage.firstElementChild).outputPdf('blob');
+
+                objectUrl = URL.createObjectURL(pdfBlob);
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = 'Khetigram-Crop-Prices.pdf';
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+
+                // Keep the Blob URL alive briefly so Android WebView can dispatch DownloadRequested.
+                setTimeout(() => {
+                    if (objectUrl) URL.revokeObjectURL(objectUrl);
+                }, 120000);
             } catch (error) {
-                printWindow.close();
-                console.error('Khetigram print export failed:', error);
-                alert('PDF વિન્ડો તૈયાર થઈ શકી નથી: ' + (error && error.message ? error.message : 'અજાણી ભૂલ'));
+                console.error('Khetigram PDF generation failed:', error);
+                alert('PDF બનાવી શકાઈ નથી. કૃપા કરીને ફરી પ્રયાસ કરો: ' + (error && error.message ? error.message : 'અજાણી ભૂલ'));
+                if (objectUrl) URL.revokeObjectURL(objectUrl);
+            } finally {
+                if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
+                button.disabled = false;
+                button.textContent = originalText;
             }
         });
     })();
     </script>
-
 </body>
 </html>
