@@ -2656,7 +2656,7 @@ return;
     </script>
 
     <!-- ADDITIVE PDF EXPORT: reads only the currently rendered crop-price rows. -->
-    <div id="khetigramCropPdfTemplate" aria-hidden="true" style="display:none; position:fixed; top:0; left:0; z-index:2147483647; width:210mm; min-height:297mm; box-sizing:border-box; background:#FFFFFF; color:#1C1C1E; padding:14mm; font-family:'Noto Sans Gujarati',sans-serif; pointer-events:none;">
+    <div id="khetigramCropPdfTemplate" aria-hidden="true" style="display:none; position:absolute; top:0; left:0; z-index:2147483647; width:794px; min-height:1123px; box-sizing:border-box; background:#FFFFFF; color:#1C1C1E; padding:53px; font-family:'Noto Sans Gujarati',sans-serif; pointer-events:none;">
         <div id="khetigramCropPdfContent"></div>
     </div>
     <script>
@@ -2808,13 +2808,21 @@ return;
             try {
                 // The node must be paintable for html2canvas (not opacity:0 or behind the page).
                 template.style.display = 'block';
-                template.style.position = 'fixed';
+                // Use a normal-flow-sized A4 staging node. Fixed-position capture
+                // can produce a white canvas in some html2canvas/WebView versions.
+                template.style.position = 'absolute';
                 template.style.top = '0';
                 template.style.left = '0';
+                template.style.width = '794px';
+                template.style.minHeight = '1123px';
                 template.style.zIndex = '2147483647';
                 template.style.opacity = '1';
                 template.style.visibility = 'visible';
                 template.style.pointerEvents = 'none';
+                content.style.width = '100%';
+                content.style.minHeight = '1017px';
+                content.style.background = '#FFFFFF';
+                content.style.color = '#1C1C1E';
 
                 if (document.fonts && document.fonts.ready) await document.fonts.ready;
                 await new Promise(function (resolve) {
@@ -2831,7 +2839,7 @@ return;
                         useCORS: true,
                         backgroundColor: '#FFFFFF',
                         scrollY: 0,
-                        windowWidth: Math.max(document.documentElement.clientWidth, template.scrollWidth),
+                        windowWidth: 794,
                         logging: false
                     },
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
@@ -2842,7 +2850,8 @@ return;
                 // Use html2pdf's single supported worker chain. Avoid reading the
                 // full canvas back into JavaScript, which can fail on large captures
                 // in Chrome/WebView even when the PDF renderer itself is usable.
-                await window.html2pdf().set(options).from(template).save();
+                // Capture the actual content node rather than its hidden wrapper.
+                await window.html2pdf().set(options).from(content).save();
             } catch (error) {
                 console.error('Khetigram PDF export failed:', error);
                 const reason = error && error.message ? String(error.message).slice(0, 180) : 'અજાણી ભૂલ';
